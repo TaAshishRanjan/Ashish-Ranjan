@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ashish Ranjan — Notes & Ideas</title>
+  <meta name="description" content="A minimal, fast, single-file blog & ideas site. Write, tag, search, and publish — all in your browser. Export/Import your data as JSON." />
+  <style>
+    :root{
+      --bg:#0f1220; --card:#171a2b; --muted:#232742; --text:#e8ecff; --sub:#a5afce; --brand:#7aa2ff; --ok:#6ee7b7; --warn:#fbbf24; --danger:#fb7185;
+      --shadow:0 10px 30px rgba(0,0,0,.3);
+    }
+    [data-theme="light"]{ --bg:#f6f7fb; --card:#ffffff; --muted:#e8ebf7; --text:#1b233d; --sub:#52607f; --brand:#275efe; --ok:#0ea5e9; --warn:#c2410c; --danger:#b91c1c; --shadow:0 10px 30px rgba(23,41,98,.12);}    
+    html,body{height:100%;}
+    body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",Arial;}
+    .wrap{max-width:1100px;margin:0 auto;padding:20px;}
+    header{display:flex;gap:14px;align-items:center;justify-content:space-between;margin:6px 0 16px 0}
+    .title{display:flex;align-items:center;gap:12px}
+    .title h1{font-size:20px;margin:0}
+    .chip{font-size:12px;background:linear-gradient(135deg,var(--brand),#8b5cf6);color:white;padding:3px 8px;border-radius:999px;box-shadow:var(--shadow)}
+    .bar{display:flex;gap:10px;align-items:center}
+    button, .btn{background:var(--brand);color:#fff;border:0;padding:8px 12px;border-radius:10px;font-weight:600;cursor:pointer;box-shadow:var(--shadow)}
+    button.ghost{background:transparent;border:1px solid var(--muted);color:var(--text)}
+    button.small{padding:6px 10px;border-radius:8px;font-weight:600}
+    .grid{display:grid;grid-template-columns:280px 1fr;gap:16px}
+    @media (max-width:900px){ .grid{grid-template-columns:1fr} }
+    .card{background:var(--card);border:1px solid var(--muted);border-radius:16px;box-shadow:var(--shadow)}
+    .pane{padding:16px}
+    input[type="text"], textarea{width:100%;background:transparent;border:1px solid var(--muted);color:var(--text);padding:10px 12px;border-radius:10px;outline:none}
+    input[type="text"]::placeholder, textarea::placeholder{color:var(--sub)}
+    .muted{color:var(--sub)}
+    .list{display:flex;flex-direction:column}
+    .item{border:1px solid var(--muted);border-radius:12px;padding:12px;margin:6px 0;background:transparent;display:flex;justify-content:space-between;gap:8px;cursor:pointer}
+    .item:hover{background:rgba(124,134,255,.10)}
+    .tags{display:flex;flex-wrap:wrap;gap:6px}
+    .tag{font-size:12px;border:1px solid var(--muted);padding:3px 8px;border-radius:999px;color:var(--sub)}
+    .row{display:flex;gap:10px;align-items:center}
+    .grow{flex:1}
+    .preview{border:1px dashed var(--muted);border-radius:12px;padding:12px;min-height:120px}
+    .split{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    @media (max-width:900px){ .split{grid-template-columns:1fr} }
+    .kbd{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,"Liberation Mono","Courier New",monospace;font-size:12px}
+    .footer{margin-top:12px;color:var(--sub);font-size:12px}
+    .pill{background:var(--muted);padding:3px 8px;border-radius:999px;color:var(--sub);font-size:12px}
+    .empty{border:2px dashed var(--muted);border-radius:14px;padding:20px;text-align:center;color:var(--sub)}
+    .danger{color:var(--danger)}
+    a{color:var(--brand);text-decoration:none}
+  </style>
+</head>
+<body>
+  <div class="wrap" id="app">
+    <header>
+      <div class="title">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 19.5V5a2 2 0 0 1 2-2h7.5a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H6l-2 2.5"/><path d="M8 7h6M8 11h6M8 15h4"/></svg>
+        <h1>Ashish Ranjan — Notes & Ideas</h1>
+        <span class="chip">self‑hostable</span>
+      </div>
+      <div class="bar">
+        <button class="ghost small" id="themeBtn" title="Toggle theme">Toggle theme</button>
+        <button class="ghost small" id="exportBtn" title="Download a JSON backup">Export</button>
+        <label class="btn small" for="importFile" title="Restore from a JSON backup" style="cursor:pointer">Import<input id="importFile" type="file" accept="application/json" style="display:none"/></label>
+        <a class="btn small" href="#" id="publishHint" title="How to publish">Publish?</a>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- Left: Library / Filters -->
+      <aside class="card pane">
+        <div class="row">
+          <input id="search" type="text" placeholder="Search title, content, #tag…"/>
+          <button id="newBtn">New</button>
+        </div>
+        <div id="tagBar" class="tags" style="margin-top:10px"></div>
+        <div id="list" class="list" style="margin-top:10px"></div>
+        <div class="footer">Tip: type <span class="pill kbd">#tag</span> in the editor to create tags. Use <span class="pill kbd">Ctrl/Cmd+S</span> to save.
+        </div>
+      </aside>
+
+      <!-- Right: Editor / Preview -->
+      <main class="card pane">
+        <div class="row" style="margin-bottom:8px">
+          <input id="title" type="text" placeholder="Post title" class="grow"/>
+          <button class="ghost" id="deleteBtn" title="Delete post"><span class="danger">Delete</span></button>
+          <button id="saveBtn">Save</button>
+        </div>
+        <div class="split">
+          <textarea id="content" rows="16" placeholder="# Start writing…\n\nWrite in markdown. Examples:\n- **bold**, *italic*, `code`\n- [link text](https://example.com)\n- Headings with #, ##, ###\n- Lists with - or 1.\n- Horizontal rule: ---\n\nUse #tags anywhere to organize."></textarea>
+          <div>
+            <div class="muted" style="margin-bottom:6px">Preview</div>
+            <div class="preview" id="preview"></div>
+          </div>
+        </div>
+        <div class="row footer" id="meta"></div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    // --- Utilities ---
+    const $$ = sel => document.querySelector(sel);
+    const dbKey = 'ar_blog_posts_v1';
+    const themeKey = 'ar_theme';
+
+    function slugify(str){
+      return str.toLowerCase().trim()
+        .replace(/[^a-z0-9\s-]/g,'')
+        .replace(/\s+/g,'-')
+        .replace(/-+/g,'-').slice(0,80)||('post-'+Date.now());
+    }
+    function nowISO(){ return new Date().toISOString(); }
+
+    function load(){
+      try{ return JSON.parse(localStorage.getItem(dbKey))||[] }catch(e){ return [] }
+    }
+    function saveAll(posts){ localStorage.setItem(dbKey, JSON.stringify(posts)); }
+
+    function getBySlug(slug){ return load().find(p=>p.slug===slug); }
+
+    function upsert(post){
+      const arr = load();
+      const idx = arr.findIndex(p=>p.id===post.id);
+      if(idx>=0){ arr[idx]=post } else { arr.unshift(post) }
+      saveAll(arr); renderList(); return post;
+    }
+    function remove(id){
+      const arr = load().filter(p=>p.id!==id); saveAll(arr); renderList();
+    }
+
+    function extractTags(text){
+      const set = new Set((text.match(/(^|\s)#([\w\-]+)/g)||[]).map(t=>t.trim().replace(/^#/,'').toLowerCase()));
+      return [...set];
+    }
+
+    // Very small markdown renderer (headings, bold/italic, code, links, lists, hr, paragraphs)
+    function md(mark){
+      if(!mark) return '';
+      let s = mark
+        .replace(/[&<>]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;"})[c])
+        .replace(/^###\s+(.*)$/gm,'<h3>$1</h3>')
+        .replace(/^##\s+(.*)$/gm,'<h2>$1</h2>')
+        .replace(/^#\s+(.*)$/gm,'<h1>$1</h1>')
+        .replace(/^---$/gm,'<hr/>')
+        .replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>')
+        .replace(/\*(.*?)\*/g,'<em>$1</em>')
+        .replace(/`([^`]+)`/g,'<code>$1</code>')
+        .replace(/\[(.+?)\]\((https?:[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
+      // Lists
+      s = s.replace(/(?:^|\n)(\s*[-*] .+(?:\n\s*[-*] .+)*)/g, (m)=>{
+        const items = m.trim().split(/\n/).map(li=>'<li>'+li.replace(/\s*[-*]\s+/,'')+'</li>').join('');
+        return '\n<ul>'+items+'</ul>';
+      });
+      s = s.replace(/(?:^|\n)(\s*\d+\. .+(?:\n\s*\d+\. .+)*)/g, (m)=>{
+        const items = m.trim().split(/\n/).map(li=>'<li>'+li.replace(/\s*\d+\.\s+/,'')+'</li>').join('');
+        return '\n<ol>'+items+'</ol>';
+      });
+      // Paragraphs (naive)
+      s = s.split(/\n{2,}/).map(block=>/^(<h\d|<ul>|<ol>|<hr|<pre|<blockquote)/.test(block.trim())?block:'<p>'+block.replace(/\n/g,'<br/>')+'</p>').join('\n');
+      // #tags to pills (no links)
+      s = s.replace(/(^|\s)#([\w\-]+)/g, '$1<span class="pill">#$2<\/span>');
+      return s;
+    }
+
+    // --- State & UI ---
+    let state = { filter:'', tag:null, current:null };
+
+    function renderList(){
+      const q = $$('#search').value.toLowerCase();
+      const tag = state.tag;
+      const arr = load();
+      const filtered = arr.filter(p=>{
+        const hay = (p.title+'\n'+p.content+'\n'+(p.tags||[]).join(' ')).toLowerCase();
+        const matchesQ = !q || hay.includes(q);
+        const matchesTag = !tag || (p.tags||[]).includes(tag);
+        return matchesQ && matchesTag;
+      });
+      const el = $$('#list');
+      el.innerHTML = '';
+      if(filtered.length===0){ el.innerHTML = `<div class="empty">No posts yet. Hit <b>New</b> to start your first note.</div>`; return; }
+      for(const p of filtered){
+        const div = document.createElement('div');
+        div.className='item';
+        div.innerHTML = `<div class="grow"><div style="font-weight:700">${p.title||'(untitled)'}</div>
+          <div class="muted" style="font-size:12px">${new Date(p.updatedAt).toLocaleString()} • ${p.tags?.map(t=>`<span class=tag>#${t}<\/span>`).join(' ')||''}<\/div><\/div>
+          <div><button class="ghost small">Open<\/button><\/div>`;
+        div.addEventListener('click',()=>openPost(p.slug));
+        el.appendChild(div);
+      }
+      renderTagsBar();
+    }
+
+    function renderTagsBar(){
+      const all = new Set();
+      load().forEach(p=> (p.tags||[]).forEach(t=>all.add(t)) );
+      const bar = $$('#tagBar');
+      bar.innerHTML = '';
+      const mk = (name,active=false)=>{ const a=document.createElement('a'); a.href='#'; a.className='tag'; if(active){ a.style.background='var(--brand)'; a.style.color='#fff'; a.style.borderColor='transparent'; }
+        a.textContent = '#'+name; a.onclick=(e)=>{e.preventDefault(); state.tag = active?null:name; renderList();}; return a; };
+      if(all.size){ bar.appendChild(mk('all', !state.tag)); }
+      [...all].sort().forEach(t=> bar.appendChild(mk(t, state.tag===t)) );
+    }
+
+    function openPost(slug){
+      const p = getBySlug(slug);
+      state.current = p;
+      $$('#title').value = p?.title || '';
+      $$('#content').value = p?.content || '';
+      $$('#preview').innerHTML = md(p?.content||'');
+      $$('#meta').innerHTML = p ? `Created: ${new Date(p.createdAt).toLocaleString()} • Updated: ${new Date(p.updatedAt).toLocaleString()} • <span class="pill">/${p.slug}</span>` : '';
+      location.hash = '#/post/'+(p?.slug||'');
+    }
+
+    function newPost(){
+      const id = crypto.randomUUID?.() || String(Date.now());
+      const title = '';
+      const content = '';
+      const slug = slugify('post-'+id.slice(-6));
+      const createdAt = nowISO();
+      const p = {id, title, content, slug, createdAt, updatedAt: createdAt, tags: []};
+      upsert(p); openPost(slug);
+    }
+
+    function saveCurrent(){
+      let p = state.current || { id: crypto.randomUUID?.()||String(Date.now()), createdAt: nowISO() };
+      p.title = $$('#title').value.trim() || '(untitled)';
+      p.content = $$('#content').value;
+      p.tags = extractTags(p.title+' '+p.content);
+      p.slug = p.slug || slugify(p.title);
+      p.updatedAt = nowISO();
+      upsert(p); state.current = p; openPost(p.slug);
+    }
+
+    function deleteCurrent(){
+      if(!state.current) return;
+      if(confirm('Delete this post? This cannot be undone.')){ remove(state.current.id); state.current = null; clearEditor(); }
+    }
+
+    function clearEditor(){
+      $$('#title').value='';
+      $$('#content').value='';
+      $$('#preview').innerHTML='';
+      $$('#meta').innerHTML='';
+      location.hash='';
+    }
+
+    // Export / Import
+    function exportJSON(){
+      const data = { exportedAt: nowISO(), posts: load() };
+      const blob = new Blob([JSON.stringify(data,null,2)], {type:'application/json'});
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'ashish-notes-export.json';
+      a.click(); URL.revokeObjectURL(a.href);
+    }
+
+    function importJSON(file){
+      const reader = new FileReader();
+      reader.onload = () => {
+        try{
+          const parsed = JSON.parse(reader.result);
+          if(!parsed.posts || !Array.isArray(parsed.posts)) throw new Error('Invalid format');
+          const existing = load();
+          // merge by id (keep newer)
+          const byId = new Map(existing.map(p=>[p.id,p]));
+          for(const p of parsed.posts){
+            const cur = byId.get(p.id);
+            if(!cur || new Date(p.updatedAt) > new Date(cur.updatedAt)) byId.set(p.id,p);
+          }
+          saveAll([...byId.values()].sort((a,b)=> new Date(b.updatedAt)-new Date(a.updatedAt)));
+          renderList(); alert('Import complete!');
+        }catch(e){ alert('Import failed: '+e.message); }
+      };
+      reader.readAsText(file);
+    }
+
+    // Theme
+    function applyTheme(){ document.documentElement.setAttribute('data-theme', localStorage.getItem(themeKey)||'dark'); }
+    function toggleTheme(){ const cur = localStorage.getItem(themeKey)==='light'?'dark':'light'; localStorage.setItem(themeKey,cur); applyTheme(); }
+
+    // Publish hint
+    function showPublishHelp(e){
+      e.preventDefault();
+      alert('How to publish this site:\n\n1) Click Export to back up your notes.\n2) Save this single index.html file.\n3) Host it anywhere (GitHub Pages, Netlify, Vercel, or your BI web space).\n   • GitHub Pages quick path: Create a repo, add index.html, enable Pages (main branch / root).\n4) Optional: Use a custom domain and HTTPS via your host.\n\nYour posts live in your browser (localStorage). To move machines, use Export/Import. For server storage or multi-device sync, I can upgrade this to a small Next.js app with a database.');
+    }
+
+    // --- Events ---
+    $$('#newBtn').onclick = newPost;
+    $$('#saveBtn').onclick = saveCurrent;
+    $$('#deleteBtn').onclick = deleteCurrent;
+    $$('#exportBtn').onclick = exportJSON;
+    $$('#importFile').onchange = (e)=> e.target.files[0] && importJSON(e.target.files[0]);
+    $$('#themeBtn').onclick = toggleTheme;
+    $$('#publishHint').onclick = showPublishHelp;
+    $$('#search').oninput = renderList;
+    $$('#content').addEventListener('input', ()=>{ $$('#preview').innerHTML = md($$('#content').value); });
+    window.addEventListener('keydown', (e)=>{ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){ e.preventDefault(); saveCurrent(); }});
+
+    // Router: open by hash
+    window.addEventListener('hashchange', ()=>{
+      const m = location.hash.match(/^#\/post\/([a-z0-9\-]+)/);
+      if(m){ const s=m[1]; const p = getBySlug(s); if(p){ openPost(s); } }
+    });
+
+    // Boot
+    applyTheme();
+    renderList();
+    if(location.hash.startsWith('#/post/')){
+      const s = location.hash.split('/').pop(); const p=getBySlug(s); if(p){ openPost(s); }
+    }
+  </script>
+</body>
+</html>
